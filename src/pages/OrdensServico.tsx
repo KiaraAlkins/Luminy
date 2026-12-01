@@ -43,6 +43,7 @@ export function OrdensServico() {
   const [setor, setSetor] = useState('')
   const [responsavel, setResponsavel] = useState('')
   const [nova, setNova] = useState(false)
+  useEffect(() => { if (params.get('novo') === '1') { void Promise.resolve().then(() => setNova(true)); params.delete('novo'); setParams(params, { replace: true }) } }, [params, setParams])
   const abertaId = params.get('os')
 
   const carregar = useCallback(async () => { if (cliente) setLista(await listarOS(cliente.id)) }, [cliente])

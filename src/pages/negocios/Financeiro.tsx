@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Check, ChevronLeft, ChevronRight, FileSignature, Paperclip, Pencil, Plus, Receipt, Trash2, Upload, Wallet } from 'lucide-react'
 import { Botao } from '../../components/ui'
 import { Janela } from '../../components/Janela'
@@ -24,6 +24,8 @@ export function Financeiro() {
   const [dados, setDados] = useState<DadosNegocios | null>(null)
   const [mes, setMes] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [editar, setEditar] = useState<Lancamento | Partial<Lancamento> | null>(null)
+  const [params, setParams] = useSearchParams()
+  useEffect(() => { if (params.get('novo') === '1') { void Promise.resolve().then(() => setEditar({ data: hojeIso(), situacao: 'pago' })); params.delete('novo'); setParams(params, { replace: true }) } }, [params, setParams])
   const [editarVerba, setEditarVerba] = useState(false)
   const [importar, setImportar] = useState(false)
   const [importarVerba, setImportarVerba] = useState(false)

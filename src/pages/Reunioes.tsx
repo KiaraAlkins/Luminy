@@ -38,6 +38,7 @@ export function Reunioes() {
   const [aba, setAba] = useState<'proximas' | 'anteriores'>('proximas')
   const [busca, setBusca] = useState('')
   const [editar, setEditar] = useState<Reuniao | 'nova' | null>(null)
+  useEffect(() => { if (params.get('novo') === '1') { void Promise.resolve().then(() => setEditar('nova')); params.delete('novo'); setParams(params, { replace: true }) } }, [params, setParams])
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [agora] = useState(() => Date.now())

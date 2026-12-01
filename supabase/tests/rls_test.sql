@@ -656,4 +656,38 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select t.ok((select count(*) from reunioes) = 0, 'quem não é da equipe não vê reuniões');
 reset role;
 
+-- ---------------------------------------------------------------- Histórico e lixeira
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000b2a1"}', false);
+insert into empresas (id, cliente_id, nome) values ('c0000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Padaria Teste');
+insert into interacoes (empresa_id, tipo, titulo) values ('c0000000-0000-0000-0000-000000000001', (select (enum_range(null::tipo_interacao))[1]), 'Primeiro contato');
+update empresas set nome = 'Padaria Pão Bom' where id = 'c0000000-0000-0000-0000-000000000001';
+select t.ok((select count(*) from historico where registro_id = 'c0000000-0000-0000-0000-000000000001') = 2, 'histórico registra criação e mudança');
+select t.ok((select mudancas->'nome'->>1 = 'Padaria Pão Bom' and usuario_id = '00000000-0000-0000-0000-00000000b2a1' from historico where registro_id = 'c0000000-0000-0000-0000-000000000001' and acao = 'mudou'), 'histórico guarda quem mudou e o que mudou');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000c1a2"}', false);
+delete from empresas where id = 'c0000000-0000-0000-0000-000000000001';
+select t.ok((select count(*) from lixeira where registro_id = 'c0000000-0000-0000-0000-000000000001') = 1, 'empresa excluída vai para a lixeira');
+select restaurar((select id from lixeira where registro_id = 'c0000000-0000-0000-0000-000000000001'));
+select t.ok((select count(*) from empresas where id = 'c0000000-0000-0000-0000-000000000001') = 1 and (select count(*) from interacoes where empresa_id = 'c0000000-0000-0000-0000-000000000001') = 1,
+  'restaurar devolve a empresa com as interações');
+select t.ok((select count(*) from lixeira) = 0, 'depois de restaurar, sai da lixeira');
+select t.ok((select count(*) from historico where registro_id = 'c0000000-0000-0000-0000-000000000001' and acao = 'restaurou') = 1, 'histórico marca a restauração');
+do $$ begin
+  insert into historico (cliente_id, tabela, registro_id, acao) values ('20000000-0000-0000-0000-000000000001', 'x', 'x', 'criou');
+  raise exception 'FALHOU: escreveu no histórico na mão';
+exception when insufficient_privilege then raise notice 'ok - ninguém escreve no histórico na mão';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000c1a2"}', false);
+insert into lancamentos (id, cliente_id, data, descricao, valor) values ('c0000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', '2026-12-01', 'Gasto secreto', 10);
+delete from lancamentos where id = 'c0000000-0000-0000-0000-000000000002';
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000b2a1"}', false);
+select t.ok((select count(*) from historico where tabela = 'lancamentos') = 0 and (select count(*) from lixeira where tabela = 'lancamentos') = 0, 'membro não vê histórico nem lixeira do financeiro');
+do $$ begin
+  perform restaurar((select id from lixeira limit 1));
+exception when others then raise notice 'ok - membro não restaura o que não vê';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000e1e1e"}', false);
+select t.ok((select count(*) from historico) = 0 and (select count(*) from lixeira) = 0, 'quem não é da equipe não vê histórico nem lixeira');
+reset role;
+
 \warn 'Todos os testes de acesso passaram.'

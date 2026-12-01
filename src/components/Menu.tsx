@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link as RouterLink, NavLink, useLocation } from 'react-router-dom'
 import {
-  BadgeCheck, Boxes, Briefcase, Building2, CalendarDays, Clock, CalendarRange, ChevronDown, ClipboardList, Columns3, FileSignature, Handshake, HeartPulse, Home, Inbox,
+  BadgeCheck, Boxes, Briefcase, Building2, CalendarDays, Clock, FileBarChart, History, CalendarRange, ChevronDown, ClipboardList, Columns3, FileSignature, Handshake, HeartPulse, Home, Inbox,
   LayoutGrid, Lightbulb, ListChecks, LogOut, Package, Palette, PanelLeftClose, PanelLeftOpen, Presentation, QrCode, Repeat, Send,
   SlidersHorizontal, Ticket, Users, Wallet, Waypoints,
 } from 'lucide-react'
@@ -46,6 +46,7 @@ const GUIAS: Guia[] = [
       { para: '/comercial', rotulo: 'Comercial', icone: Handshake },
       { para: '/financeiro', rotulo: 'Financeiro', icone: Wallet },
       { para: '/contratos', rotulo: 'Contratos e notas', icone: FileSignature },
+      { para: '/relatorio', rotulo: 'Relatório do mês', icone: FileBarChart },
     ],
   },
   {
@@ -55,6 +56,7 @@ const GUIAS: Guia[] = [
       { para: '/ponto', rotulo: 'Ponto', icone: Clock },
       { para: '/ordens', rotulo: 'Ordens de serviço', icone: ClipboardList },
       { para: '/estoque', rotulo: 'Estoque', icone: Package },
+      { para: '/historico', rotulo: 'Histórico e lixeira', icone: History },
     ],
   },
 ]

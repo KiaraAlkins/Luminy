@@ -37,6 +37,8 @@ import { MeuKanban } from './pages/MeuKanban'
 import { MinhaRotina } from './pages/MinhaRotina'
 import { PaginaPonto } from './pages/PaginaPonto'
 import { Reunioes } from './pages/Reunioes'
+import { Historico } from './pages/Historico'
+import { Relatorio } from './pages/Relatorio'
 import { Comercial } from './pages/negocios/Comercial'
 import { Financeiro } from './pages/negocios/Financeiro'
 import { Contratos } from './pages/negocios/Contratos'
@@ -130,6 +132,8 @@ export default function App() {
             <Route path="rotinas" element={<Rotinas />} />
             <Route path="ponto" element={<PaginaPonto />} />
             <Route path="reunioes" element={<Reunioes />} />
+            <Route path="historico" element={<Historico />} />
+            <Route path="relatorio" element={<SoAdmin><Relatorio /></SoAdmin>} />
             <Route path="aprovacoes" element={<Aprovacoes />} />
             <Route path="agendamento" element={<Agendamento />} />
             <Route path="pauta" element={<AcervoPauta />} />
