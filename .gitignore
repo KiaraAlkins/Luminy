@@ -25,3 +25,7 @@ dist-ssr
 
 .env
 .env.local
+
+# Wrangler (teste local)
+.wrangler/
+.dev.vars
