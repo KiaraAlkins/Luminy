@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 
 /** WhatsApp: os números do marketing numa caixa de entrada só. Envio e recebimento passam pelo servidor do site (API oficial da Meta). */
-export type Numero = { id: string; cliente_id: string; nome: string; telefone: string; cor: string; situacao: 'aguardando' | 'conectado' | 'desligado'; phone_number_id: string | null; disparos: boolean }
+export type Numero = { id: string; cliente_id: string; nome: string; telefone: string; cor: string; situacao: 'aguardando' | 'conectado' | 'desligado'; phone_number_id: string | null; disparos: boolean; limite_hora: number; limite_dia: number }
 export type Contato = { id: string; cliente_id: string; telefone: string; nome: string | null; lead_id: string | null; empresa_id: string | null; aceita_disparos: boolean; descadastrado_em: string | null }
 export type Conversa = {
   id: string; cliente_id: string; numero_id: string; contato_id: string; responsavel_id: string | null; situacao: 'aberta' | 'resolvida'; etiquetas: string[]
@@ -30,10 +30,10 @@ const C = 'hospital'
 const min = (n: number) => new Date(Date.now() - n * 60_000).toISOString()
 const demo = {
   numeros: [
-    { id: 'n1', cliente_id: C, nome: 'Grupo Santa Marta', telefone: '5561990000001', cor: '#3D2EF9', situacao: 'aguardando', phone_number_id: null, disparos: false },
-    { id: 'n2', cliente_id: C, nome: 'Maternidade Santa Marta', telefone: '5561990000002', cor: '#EE46BC', situacao: 'aguardando', phone_number_id: null, disparos: false },
-    { id: 'n3', cliente_id: C, nome: 'Marketing HSM', telefone: '5561990000003', cor: '#12A15F', situacao: 'aguardando', phone_number_id: null, disparos: true },
-    { id: 'n4', cliente_id: C, nome: 'Número 4 (sem nome)', telefone: '5561990000004', cor: '#F79009', situacao: 'aguardando', phone_number_id: null, disparos: false },
+    { id: 'n1', cliente_id: C, nome: 'Grupo Santa Marta', telefone: '5561990000001', cor: '#3D2EF9', situacao: 'aguardando', phone_number_id: null, disparos: false, limite_hora: 60, limite_dia: 250 },
+    { id: 'n2', cliente_id: C, nome: 'Maternidade Santa Marta', telefone: '5561990000002', cor: '#EE46BC', situacao: 'aguardando', phone_number_id: null, disparos: false, limite_hora: 60, limite_dia: 250 },
+    { id: 'n3', cliente_id: C, nome: 'Marketing HSM', telefone: '5561990000003', cor: '#12A15F', situacao: 'aguardando', phone_number_id: null, disparos: true, limite_hora: 60, limite_dia: 250 },
+    { id: 'n4', cliente_id: C, nome: 'Número 4 (sem nome)', telefone: '5561990000004', cor: '#F79009', situacao: 'aguardando', phone_number_id: null, disparos: false, limite_hora: 60, limite_dia: 250 },
   ] as Numero[],
   contatos: [
     { id: 'ct1', cliente_id: C, telefone: '5561981110001', nome: 'Juliana Rocha', lead_id: 'l1', empresa_id: null, aceita_disparos: true, descadastrado_em: null },
@@ -111,7 +111,7 @@ export async function servidorConectado(): Promise<boolean> {
 }
 
 // ---------------------------------------------------------------- escrita
-async function chamarServidor(caminho: string, corpo: unknown): Promise<{ ok: boolean; erro?: string; restantes?: number; enviados?: number; falhas?: number; total?: number }> {
+async function chamarServidor(caminho: string, corpo: unknown): Promise<{ ok: boolean; erro?: string; restantes?: number; enviados?: number; falhas?: number; total?: number; pausa?: 'hora' | 'dia'; retomar_em?: string | null }> {
   if (!supabase) return { ok: false, erro: 'demo' }
   const token = (await supabase.auth.getSession()).data.session?.access_token
   try {
@@ -177,7 +177,7 @@ export async function linkArquivo(caminho: string): Promise<string | null> {
 // ---------------------------------------------------------------- números e respostas prontas (administradores)
 export async function salvarNumero(clienteId: string, id: string | null, d: Partial<Numero>) {
   if (!supabase) {
-    demo.numeros = id ? demo.numeros.map((x) => (x.id === id ? { ...x, ...d } : x)) : [...demo.numeros, { id: crypto.randomUUID(), cliente_id: clienteId, nome: '', telefone: '', cor: CORES_NUMERO[0], situacao: 'aguardando', phone_number_id: null, disparos: false, ...d }]
+    demo.numeros = id ? demo.numeros.map((x) => (x.id === id ? { ...x, ...d } : x)) : [...demo.numeros, { id: crypto.randomUUID(), cliente_id: clienteId, nome: '', telefone: '', cor: CORES_NUMERO[0], situacao: 'aguardando', phone_number_id: null, disparos: false, limite_hora: 60, limite_dia: 250, ...d }]
     return
   }
   const { error } = id ? await supabase.from('whatsapp_numeros').update(d).eq('id', id) : await supabase.from('whatsapp_numeros').insert({ cliente_id: clienteId, ...d })

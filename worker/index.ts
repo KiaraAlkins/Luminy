@@ -197,9 +197,9 @@ async function disparo(req: Request, env: Env) {
   if (!configurado(env)) return json({ erro: 'O WhatsApp ainda não está conectado ao Luminy.' }, 503)
   const { disparo_id } = await req.json() as { disparo_id: string }
   const usuario = sb(env, tokenUsuario(req))
-  const [d] = await usuario.get(`whatsapp_disparos?id=eq.${disparo_id}&select=*,whatsapp_numeros(phone_number_id,situacao,disparos)`) as {
+  const [d] = await usuario.get(`whatsapp_disparos?id=eq.${disparo_id}&select=*,whatsapp_numeros(phone_number_id,situacao,disparos,limite_hora,limite_dia)`) as {
     id: string; cliente_id: string; numero_id: string; modelo: string; idioma: string; texto: string; situacao: string; enviados: number; falhas: number
-    whatsapp_numeros: { phone_number_id: string | null; situacao: string; disparos: boolean } }[]
+    whatsapp_numeros: { phone_number_id: string | null; situacao: string; disparos: boolean; limite_hora: number; limite_dia: number } }[]
   if (!d) return json({ erro: 'Disparo não encontrado (só administradores fazem disparos).' }, 404)
   if (d.situacao === 'cancelado' || d.situacao === 'concluido') return json({ restantes: 0 })
   if (!d.whatsapp_numeros.phone_number_id || d.whatsapp_numeros.situacao !== 'conectado' || !d.whatsapp_numeros.disparos) return json({ erro: 'Este número não está liberado para disparos.' }, 409)
@@ -208,7 +208,16 @@ async function disparo(req: Request, env: Env) {
   const feitos = await db.get(`whatsapp_mensagens?disparo_id=eq.${d.id}&select=whatsapp_conversas(whatsapp_contatos(telefone))`) as { whatsapp_conversas: { whatsapp_contatos: { telefone: string } } }[]
   const ja = new Set(feitos.map((f) => f.whatsapp_conversas.whatsapp_contatos.telefone))
   const faltam = publico.filter((p) => !ja.has(p.telefone))
-  const lote = faltam.slice(0, 12)  // cada pessoa custa ~3 chamadas; cabe no limite do plano gratuito
+  // Limite do número (por hora e por 24h): para antes de passar, e diz quando dá para continuar
+  const [uso] = await db.rpc('wa_uso_disparos', { p_numero: d.numero_id }) as { hora: number; dia: number; libera_hora: string | null; libera_dia: string | null }[]
+  const livreHora = d.whatsapp_numeros.limite_hora - (uso?.hora ?? 0)
+  const livreDia = d.whatsapp_numeros.limite_dia - (uso?.dia ?? 0)
+  if (faltam.length && (livreHora <= 0 || livreDia <= 0)) {
+    await db.patch(`whatsapp_disparos?id=eq.${d.id}`, { situacao: 'enviando', total: publico.length })
+    const pausa = livreDia <= 0 ? 'dia' : 'hora'
+    return json({ restantes: faltam.length, enviados: 0, falhas: 0, total: publico.length, pausa, retomar_em: pausa === 'dia' ? uso.libera_dia : uso.libera_hora })
+  }
+  const lote = faltam.slice(0, Math.min(12, livreHora, livreDia))  // cada pessoa custa ~3 chamadas; cabe no limite do plano gratuito
   let enviados = 0; let falhas = 0
   await db.patch(`whatsapp_disparos?id=eq.${d.id}`, { situacao: 'enviando', total: publico.length })
   for (const p of lote) {

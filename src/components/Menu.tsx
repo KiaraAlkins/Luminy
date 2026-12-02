@@ -43,7 +43,7 @@ const GUIAS: Guia[] = [
   },
   {
     id: 'atendimento', rotulo: 'Atendimento', icone: MessageCircle, itens: [
-      { para: '/whatsapp', rotulo: 'WhatsApp', icone: MessageCircle, ativoEm: /^\/whatsapp/, somenteLeads: true },
+      { para: '/whatsapp', rotulo: 'WhatsApp', icone: MessageCircle, ativoEm: /^\/whatsapp/ },
     ],
   },
   {

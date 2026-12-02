@@ -45,7 +45,7 @@ export function Notificacoes() {
     const [apr, hist, pessoas, itens, leads, estoque, neg, wa] = await Promise.all([
       ok(listarAprovacoes(c), []), ok(listarHistorico(c, 200), []), ok(listarPessoas(c), []), ok(meusItens(eu), []),
       acessoLeads ? ok(listarLeads(c), []) : Promise.resolve([]), ok(listarItens(c).then((r) => r.ativos), []), ehAdminCliente ? ok(carregarNegocios(c), null) : Promise.resolve(null),
-      acessoLeads ? ok(whatsappNaoLidas(c), { conversas: 0, ultima: null }) : Promise.resolve({ conversas: 0, ultima: null }),
+      ok(whatsappNaoLidas(c), { conversas: 0, ultima: null }),
     ])
     const nome = (id: string | null) => pessoas.find((p) => p.usuario_id === id)?.nome.split(' ')[0] ?? 'Alguém'
     const lista: Aviso[] = []

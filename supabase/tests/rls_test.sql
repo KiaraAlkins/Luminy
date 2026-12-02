@@ -704,11 +704,29 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'ok - mensagem recebida só vem do servidor';
 end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000a9e1"}', false);
-select t.ok((select count(*) from whatsapp_conversas) = 0 and (select count(*) from whatsapp_mensagens) = 0, 'quem não tem acesso a leads não vê as conversas');
+select t.ok((select count(*) from whatsapp_conversas) = 1 and (select count(*) from whatsapp_mensagens) = 1, 'jovem aprendiz vê as conversas para responder');
+insert into whatsapp_mensagens (conversa_id, cliente_id, direcao, texto, autor_id) values (:'conversa', '20000000-0000-0000-0000-000000000001', 'saida', 'Oi! Aqui é do marketing.', '00000000-0000-0000-0000-00000000a9e1');
+select t.ok((select ultima_mensagem = 'Oi! Aqui é do marketing.' from whatsapp_conversas where id = :'conversa'), 'jovem aprendiz responde a conversa');
+select t.ok((select count(*) from leads) = 0, 'jovem aprendiz continua sem ver a lista de leads');
+do $$ begin
+  insert into whatsapp_disparos (cliente_id, numero_id, nome, modelo, texto) values ('20000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 'x', 'x', 'x');
+  raise exception 'FALHOU: aprendiz criou disparo';
+exception when insufficient_privilege then raise notice 'ok - jovem aprendiz não faz disparos';
+end $$;
+do $$ begin
+  update whatsapp_numeros set limite_dia = 99999;
+  if (select limite_dia from whatsapp_numeros limit 1) = 99999 then raise exception 'FALHOU: aprendiz mudou o limite'; end if;
+  raise notice 'ok - jovem aprendiz não muda o limite do número';
+end $$;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000e1e1e"}', false);
 select t.ok((select count(*) from whatsapp_numeros) = 0 and (select count(*) from whatsapp_conversas) = 0, 'quem não é da equipe não vê nada do WhatsApp');
 reset role;
 insert into whatsapp_mensagens (conversa_id, cliente_id, direcao, texto, status, autor_id) values (:'conversa', '20000000-0000-0000-0000-000000000001', 'entrada', 'Oi, quero agendar', 'recebida', null);
 select t.ok((select nao_lidas = 1 and ultima_entrada_em is not null from whatsapp_conversas where id = :'conversa'), 'mensagem recebida conta como não lida e abre a janela de 24h');
+insert into whatsapp_disparos (id, cliente_id, numero_id, nome, modelo, texto) values ('d0000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 'Teste', 'teste', 'Oi {nome}. SAIR');
+insert into whatsapp_mensagens (conversa_id, cliente_id, direcao, tipo, texto, status, disparo_id) values
+  (:'conversa', '20000000-0000-0000-0000-000000000001', 'saida', 'modelo', 'a', 'enviada', 'd0000000-0000-0000-0000-000000000009'),
+  (:'conversa', '20000000-0000-0000-0000-000000000001', 'saida', 'modelo', 'b', 'erro', 'd0000000-0000-0000-0000-000000000009');
+select t.ok((select hora = 1 and dia = 1 and libera_hora > now() from wa_uso_disparos('d0000000-0000-0000-0000-000000000001')), 'limite conta os disparos da hora e do dia (sem os com erro)');
 
 \warn 'Todos os testes de acesso passaram.'

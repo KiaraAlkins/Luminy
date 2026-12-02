@@ -37,6 +37,19 @@ export function Disparos() {
         if (!r.ok) { setAviso({ ok: false, texto: r.erro ?? 'Não foi possível enviar.' }); break }
         await carregar()
         if (!r.restantes || parar.current) { if (!r.restantes) setAviso({ ok: true, texto: 'Disparo concluído.' }); break }
+        if (r.pausa) {
+          const quando = r.retomar_em ? new Date(r.retomar_em) : new Date(Date.now() + 60 * 60_000)
+          const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+          if (r.pausa === 'dia') {
+            setAviso({ ok: true, texto: `Limite do dia deste número atingido. Dá para continuar ${quando.toDateString() === new Date().toDateString() ? 'hoje' : 'amanhã'} a partir das ${hora}: é só clicar em "Continuar".` })
+            break
+          }
+          // Limite da hora: espera sozinho (com a página aberta) e continua
+          setAviso({ ok: true, texto: `Limite por hora atingido. Continua sozinho às ${hora} se esta página ficar aberta.` })
+          while (Date.now() < quando.getTime() + 5_000 && !parar.current) await new Promise((ok) => setTimeout(ok, 1_000))
+          if (parar.current) break
+          setAviso(null)
+        }
       }
     } finally { setEnviando(null); await carregar() }
   }
@@ -56,7 +69,7 @@ export function Disparos() {
       <section className="wa-regras">
         <ShieldCheck size={18} />
         <div><strong>Para não ter o número bloqueado pelo WhatsApp</strong>
-          <ul><li>Mande só para quem aceitou (leads com aceite de campanhas ou contatos marcados).</li><li>O texto precisa ser um <b>modelo aprovado pela Meta</b> (aprovação leva de minutos a 1 dia).</li><li>Sempre diga como sair: "Para não receber mais, responda SAIR".</li><li>Cada mensagem de campanha é cobrada pela Meta.</li></ul></div>
+          <ul><li>Mande só para quem aceitou (leads com aceite de campanhas ou contatos marcados).</li><li>O texto precisa ser um <b>modelo aprovado pela Meta</b> (aprovação leva de minutos a 1 dia).</li><li>Sempre diga como sair: "Para não receber mais, responda SAIR".</li><li>Cada número tem um limite por hora e por dia (em "Números e respostas"). Ao chegar nele, o envio pausa e continua depois.</li><li>Cada mensagem de campanha é cobrada pela Meta.</li></ul></div>
       </section>
 
       {disparos === null ? <p className="pequeno">Carregando…</p> : disparos.length === 0 ? (
@@ -73,7 +86,7 @@ export function Disparos() {
                   <span className={`chip ${d.situacao === 'concluido' ? 'chip--sucesso' : d.situacao === 'cancelado' ? 'chip--perigo' : d.situacao === 'enviando' ? 'chip--alerta' : 'chip--neutro'}`}>
                     {{ rascunho: 'Pronto para enviar', enviando: 'Enviando', concluido: 'Concluído', cancelado: 'Cancelado' }[d.situacao]}</span>
                 </div>
-                <span className="pequeno">Pelo <b style={{ color: n?.cor }}>{n?.nome}</b> · modelo <code>{d.modelo}</code> · {new Date(d.criado_em).toLocaleDateString('pt-BR')}</span>
+                <span className="pequeno">Pelo <b style={{ color: n?.cor }}>{n?.nome}</b>{n ? ` (até ${n.limite_hora}/hora e ${n.limite_dia}/dia)` : ''} · modelo <code>{d.modelo}</code> · {new Date(d.criado_em).toLocaleDateString('pt-BR')}</span>
                 <p className="wa-disparo__texto">{d.texto}</p>
                 {d.total > 0 && (
                   <div className="wa-disparo__progresso"><span style={{ width: `${pct}%` }} /></div>

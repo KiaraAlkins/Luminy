@@ -42,7 +42,7 @@ export function Configurar() {
         {numeros.map((n) => (
           <li key={n.id} style={{ '--cor': n.cor } as React.CSSProperties}>
             <i className="wa-config-numeros__cor" />
-            <div><strong>{n.nome}</strong><small>{telefoneBonito(n.telefone)}{n.disparos ? ' · faz disparos' : ''}</small>
+            <div><strong>{n.nome}</strong><small>{telefoneBonito(n.telefone)}{n.disparos ? ` · disparos: até ${n.limite_hora}/h e ${n.limite_dia}/dia` : ''}</small>
               <span className={`chip ${n.situacao === 'conectado' ? 'chip--sucesso' : n.situacao === 'desligado' ? 'chip--neutro' : 'chip--alerta'}`}>{{ aguardando: 'Aguardando conexão', conectado: 'Conectado', desligado: 'Desligado' }[n.situacao]}</span></div>
             <button type="button" className="icone-botao" aria-label={`Editar ${n.nome}`} onClick={() => setEditar(n)}><Pencil size={15} /></button>
           </li>
@@ -78,6 +78,8 @@ function NumeroJanela({ numero, onFechar, onSalvar, onExcluir }: { numero: Numer
   const [telefone, setTelefone] = useState(numero ? telefoneBonito(numero.telefone) : '')
   const [cor, setCor] = useState(numero?.cor ?? CORES_NUMERO[0])
   const [disparos, setDisparos] = useState(numero?.disparos ?? false)
+  const [limiteHora, setLimiteHora] = useState(String(numero?.limite_hora ?? 60))
+  const [limiteDia, setLimiteDia] = useState(String(numero?.limite_dia ?? 250))
   const [phoneId, setPhoneId] = useState(numero?.phone_number_id ?? '')
   const [situacao, setSituacao] = useState<Numero['situacao']>(numero?.situacao ?? 'aguardando')
   const [erro, setErro] = useState<string | null>(null)
@@ -88,7 +90,10 @@ function NumeroJanela({ numero, onFechar, onSalvar, onExcluir }: { numero: Numer
         e.preventDefault()
         const tel = telefone.replace(/\D/g, '')
         if (!nome.trim() || tel.length < 10) { setErro('Informe o nome e o número com DDD.'); return }
-        void onSalvar({ nome: nome.trim(), telefone: tel.length <= 11 ? `55${tel}` : tel, cor, disparos, phone_number_id: phoneId.trim() || null, situacao: phoneId.trim() ? situacao : situacao === 'conectado' ? 'aguardando' : situacao })
+        const lh = Number(limiteHora); const ld = Number(limiteDia)
+        if (!(lh >= 1) || !(ld >= 1)) { setErro('Os limites precisam ser pelo menos 1.'); return }
+        if (lh > ld) { setErro('O limite por hora não pode ser maior que o do dia.'); return }
+        void onSalvar({ nome: nome.trim(), telefone: tel.length <= 11 ? `55${tel}` : tel, cor, disparos, limite_hora: Math.round(lh), limite_dia: Math.round(ld), phone_number_id: phoneId.trim() || null, situacao: phoneId.trim() ? situacao : situacao === 'conectado' ? 'aguardando' : situacao })
           .catch((x) => setErro((x as Error).message))
       }}>
         <div className="grade-2">
@@ -99,6 +104,13 @@ function NumeroJanela({ numero, onFechar, onSalvar, onExcluir }: { numero: Numer
           <div className="cores-campanha" role="radiogroup" aria-label="Cor">{CORES_NUMERO.map((c) => <button key={c} type="button" role="radio" aria-checked={cor === c} aria-label={c} className={cor === c ? 'marcada' : ''} style={{ background: c }} onClick={() => setCor(c)} />)}</div></div>
         <label className="pauta-repetir-opcao"><input type="checkbox" checked={disparos} onChange={(e) => setDisparos(e.target.checked)} />
           <span><strong>Pode fazer disparos</strong><small>Mensagens em massa no privado. Recomendo deixar só um número para isso, para não arriscar os outros.</small></span></label>
+        {disparos && (
+          <div className="grade-2">
+            <div className="campo"><label htmlFor="wn-lh">Máximo por hora</label><input id="wn-lh" className="entrada" type="number" min={1} inputMode="numeric" value={limiteHora} onChange={(e) => setLimiteHora(e.target.value)} /></div>
+            <div className="campo"><label htmlFor="wn-ld">Máximo por dia (24h)</label><input id="wn-ld" className="entrada" type="number" min={1} inputMode="numeric" value={limiteDia} onChange={(e) => setLimiteDia(e.target.value)} /></div>
+            <span className="pequeno" style={{ gridColumn: '1 / -1' }}>Ao chegar no limite, o disparo pausa e continua depois. Número novo na Meta começa podendo falar com 250 pessoas por dia; aumente aos poucos.</span>
+          </div>
+        )}
         <details className="wa-avancado"><summary>Conexão com a Meta (preencho com vocês)</summary>
           <div className="grade-2" style={{ marginTop: 8 }}>
             <div className="campo"><label htmlFor="wn-pid">ID do número (Phone number ID)</label><input id="wn-pid" className="entrada" value={phoneId} onChange={(e) => setPhoneId(e.target.value.replace(/\D/g, ''))} /></div>

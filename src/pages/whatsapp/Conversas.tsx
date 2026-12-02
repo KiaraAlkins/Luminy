@@ -244,6 +244,7 @@ function Midia({ m }: { m: Mensagem }) {
 }
 
 function PainelContato({ conversa: c, numero, pessoas, empresas, onMudou }: { conversa: Conversa; numero?: Numero; pessoas: Pessoa[]; empresas: Empresa[]; onMudou: () => Promise<void> }) {
+  const { acessoLeads } = useSessao()
   const [nome, setNome] = useState(c.contato.nome ?? '')
   const [etiqueta, setEtiqueta] = useState('')
   const salvarEtiquetas = (l: string[]) => void atualizarConversa(c.id, { etiquetas: l }).then(onMudou)
@@ -267,7 +268,7 @@ function PainelContato({ conversa: c, numero, pessoas, empresas, onMudou }: { co
         </div>
       </div>
       <div className="campo"><span className="rotulo-campo">Ligado a</span>
-        {c.contato.lead_id ? <Link className="botao botao--secundario botao--mini" to={`/eventos/leads?lead=${c.contato.lead_id}`}><User size={14} /> Ver o lead</Link> : <span className="pequeno">Não é um lead das campanhas.</span>}
+        {c.contato.lead_id && acessoLeads ? <Link className="botao botao--secundario botao--mini" to={`/eventos/leads?lead=${c.contato.lead_id}`}><User size={14} /> Ver o lead</Link> : <span className="pequeno">{c.contato.lead_id ? 'É um lead das campanhas.' : 'Não é um lead das campanhas.'}</span>}
         <Selecao rotulo="Empresa" valor={c.contato.empresa_id ?? ''} onMudar={(v) => void atualizarContato(c.contato.id, { empresa_id: v || null }).then(onMudou)} busca={empresas.length > 6}
           opcoes={[{ valor: '', rotulo: 'Nenhuma empresa' }, ...empresas.map((e) => ({ valor: e.id, rotulo: e.nome }))]} />
         {c.contato.empresa_id && <Link className="pequeno" to={`/eventos/empresas/${c.contato.empresa_id}`}>Abrir empresa</Link>}

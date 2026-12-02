@@ -137,7 +137,7 @@ export default function App() {
             <Route path="reunioes" element={<Reunioes />} />
             <Route path="historico" element={<Historico />} />
             <Route path="relatorio" element={<SoAdmin><Relatorio /></SoAdmin>} />
-            <Route path="whatsapp" element={<SoComLeads><WhatsApp /></SoComLeads>} />
+            <Route path="whatsapp" element={<WhatsApp />} />
             <Route path="whatsapp/disparos" element={<SoAdmin><WhatsAppDisparos /></SoAdmin>} />
             <Route path="whatsapp/configurar" element={<SoAdmin><WhatsAppConfigurar /></SoAdmin>} />
             <Route path="aprovacoes" element={<Aprovacoes />} />
