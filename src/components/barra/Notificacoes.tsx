@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, BadgeCheck, Bell, CalendarClock, CheckCheck, FileSignature, Package, PenLine, UserPlus, Users } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, Bell, CalendarClock, CheckCheck, FileSignature, MessageCircle, Package, PenLine, UserPlus, Users } from 'lucide-react'
 import { useSessao } from '../../lib/sessao'
 import { supabase } from '../../lib/supabase'
 import { listarAprovacoes } from '../../lib/aprovacoes'
@@ -11,6 +11,7 @@ import { carregarNegocios, situacaoContrato } from '../../lib/negocios'
 import { meusItens } from '../../lib/tarefas'
 import { TIPOS, listarHistorico, meAtribuiu } from '../../lib/atividade'
 import { listarPessoas } from '../../lib/kanban'
+import { naoLidas as whatsappNaoLidas } from '../../lib/whatsapp'
 
 type Aviso = { id: string; icone: React.ElementType; cor: string; titulo: string; texto: string; em: string; link: string }
 const SEMANA = 7 * 86_400_000
@@ -41,9 +42,10 @@ export function Notificacoes() {
     if (!cliente) { setAvisos([]); return }
     const c = cliente.id; const t = Date.now(); setAgora(t)
     const ok = <T,>(p: Promise<T>, v: T) => p.catch(() => v)
-    const [apr, hist, pessoas, itens, leads, estoque, neg] = await Promise.all([
+    const [apr, hist, pessoas, itens, leads, estoque, neg, wa] = await Promise.all([
       ok(listarAprovacoes(c), []), ok(listarHistorico(c, 200), []), ok(listarPessoas(c), []), ok(meusItens(eu), []),
       acessoLeads ? ok(listarLeads(c), []) : Promise.resolve([]), ok(listarItens(c).then((r) => r.ativos), []), ehAdminCliente ? ok(carregarNegocios(c), null) : Promise.resolve(null),
+      acessoLeads ? ok(whatsappNaoLidas(c), { conversas: 0, ultima: null }) : Promise.resolve({ conversas: 0, ultima: null }),
     ])
     const nome = (id: string | null) => pessoas.find((p) => p.usuario_id === id)?.nome.split(' ')[0] ?? 'Alguém'
     const lista: Aviso[] = []
@@ -70,6 +72,7 @@ export function Notificacoes() {
       const ultimo = novos.reduce((m, l) => (l.criado_em > m ? l.criado_em : m), novos[0].criado_em)
       lista.push({ id: `leads-${ultimo}`, icone: Users, cor: '#D6297A', titulo: `${novos.length} ${novos.length === 1 ? 'lead novo' : 'leads novos'} esperando contato`, texto: 'Chegaram pelas campanhas QR nesta semana', em: ultimo, link: '/eventos/leads' })
     }
+    if (wa.conversas && wa.ultima) lista.push({ id: `wa-${wa.ultima}`, icone: MessageCircle, cor: '#12A15F', titulo: `${wa.conversas} ${wa.conversas === 1 ? 'conversa esperando' : 'conversas esperando'} resposta`, texto: 'No WhatsApp do marketing', em: wa.ultima, link: '/whatsapp' })
     const baixo = estoque.filter((i) => situacao(i) !== 'ok')
     if (baixo.length) lista.push({ id: `estoque-${baixo.map((i) => i.id).sort().join('')}`, icone: Package, cor: '#E8890C', titulo: `${baixo.length} ${baixo.length === 1 ? 'item acabando' : 'itens acabando'} no estoque`,
       texto: baixo.slice(0, 3).map((i) => `${i.nome} (${i.quantidade})`).join(' · '), em: new Date(Math.min(t, new Date(baixo.reduce((m, i) => (i.atualizado_em > m ? i.atualizado_em : m), baixo[0].atualizado_em)).getTime())).toISOString(), link: '/estoque' })

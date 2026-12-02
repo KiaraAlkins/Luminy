@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link as RouterLink, NavLink, useLocation } from 'react-router-dom'
 import {
   BadgeCheck, Boxes, Briefcase, Building2, CalendarDays, Clock, FileBarChart, History, CalendarRange, ChevronDown, ClipboardList, Columns3, FileSignature, Handshake, HeartPulse, Home, Inbox,
-  LayoutGrid, Lightbulb, ListChecks, LogOut, Package, Palette, PanelLeftClose, PanelLeftOpen, Presentation, QrCode, Repeat, Send,
+  LayoutGrid, Lightbulb, ListChecks, LogOut, MessageCircle, Package, Palette, PanelLeftClose, PanelLeftOpen, Presentation, QrCode, Repeat, Send,
   SlidersHorizontal, Ticket, Users, Wallet, Waypoints,
 } from 'lucide-react'
 import logo from '../assets/luminy-logo.svg'
@@ -39,6 +39,11 @@ const GUIAS: Guia[] = [
       { para: '/eventos/planos', rotulo: 'Planos de saúde', icone: HeartPulse },
       { para: '/eventos/campanhas', rotulo: 'Campanhas QR', icone: QrCode, somenteLeads: true },
       { para: '/eventos/leads', rotulo: 'Leads', icone: Users, somenteLeads: true },
+    ],
+  },
+  {
+    id: 'atendimento', rotulo: 'Atendimento', icone: MessageCircle, itens: [
+      { para: '/whatsapp', rotulo: 'WhatsApp', icone: MessageCircle, ativoEm: /^\/whatsapp/, somenteLeads: true },
     ],
   },
   {

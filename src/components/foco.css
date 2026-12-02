@@ -21,3 +21,7 @@
 /* Deixa espaço no fim das páginas para a pílula não cobrir o último conteúdo */
 .app main { padding-bottom: 96px; }
 @media (max-width: 860px) { .foco { right: 12px; bottom: 12px; left: 12px; width: auto; } .foco--mini { left: auto; } }
+
+/* Na caixa do WhatsApp: no alto à direita, longe do campo de mensagem; no celular, some */
+.foco--no-alto { top: 84px; bottom: auto; }
+@media (max-width: 760px) { .foco--no-alto { display: none; } }

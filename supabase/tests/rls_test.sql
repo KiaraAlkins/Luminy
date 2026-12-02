@@ -690,4 +690,25 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 select t.ok((select count(*) from historico) = 0 and (select count(*) from lixeira) = 0, 'quem não é da equipe não vê histórico nem lixeira');
 reset role;
 
+-- ---------------------------------------------------------------- WhatsApp
+set role authenticated;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000c1a2"}', false);
+insert into whatsapp_numeros (id, cliente_id, nome, telefone) values ('d0000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Marketing HSM', '5561999990001');
+select wa_abrir_conversa('d0000000-0000-0000-0000-000000000001', '(61) 98888-0000', 'Maria') as conversa \gset
+select t.ok((select count(*) from whatsapp_contatos where telefone = '5561988880000') = 1, 'conversa nova cria o contato com DDI');
+insert into whatsapp_mensagens (conversa_id, cliente_id, direcao, texto) values (:'conversa', '20000000-0000-0000-0000-000000000001', 'saida', 'Olá, Maria!');
+select t.ok((select ultima_mensagem = 'Olá, Maria!' from whatsapp_conversas where id = :'conversa'), 'mensagem enviada atualiza a conversa');
+do $$ begin
+  insert into whatsapp_mensagens (conversa_id, cliente_id, direcao, texto, status) values ((select id from whatsapp_conversas limit 1), '20000000-0000-0000-0000-000000000001', 'entrada', 'falsa', 'recebida');
+  raise exception 'FALHOU: equipe criou mensagem de entrada';
+exception when insufficient_privilege then raise notice 'ok - mensagem recebida só vem do servidor';
+end $$;
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000a9e1"}', false);
+select t.ok((select count(*) from whatsapp_conversas) = 0 and (select count(*) from whatsapp_mensagens) = 0, 'quem não tem acesso a leads não vê as conversas');
+select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000e1e1e"}', false);
+select t.ok((select count(*) from whatsapp_numeros) = 0 and (select count(*) from whatsapp_conversas) = 0, 'quem não é da equipe não vê nada do WhatsApp');
+reset role;
+insert into whatsapp_mensagens (conversa_id, cliente_id, direcao, texto, status, autor_id) values (:'conversa', '20000000-0000-0000-0000-000000000001', 'entrada', 'Oi, quero agendar', 'recebida', null);
+select t.ok((select nao_lidas = 1 and ultima_entrada_em is not null from whatsapp_conversas where id = :'conversa'), 'mensagem recebida conta como não lida e abre a janela de 24h');
+
 \warn 'Todos os testes de acesso passaram.'

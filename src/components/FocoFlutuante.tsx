@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Check, ChevronDown, ChevronUp, PartyPopper, Pencil, Play, X } from 'lucide-react'
 import { useFoco, tempoDesde } from '../lib/foco'
 import { useSessao } from '../lib/sessao'
@@ -20,6 +21,9 @@ export function FocoFlutuante() {
   const [texto, setTexto] = useState('')
   const [agora, setAgora] = useState(() => Date.now())
   const [parabens, setParabens] = useState<string | null>(null)
+  // No WhatsApp a pílula fica pequena e no alto, para não cobrir o botão de enviar
+  const naConversa = useLocation().pathname === '/whatsapp'
+  const [abertoNaConversa, setAbertoNaConversa] = useState(false)
 
   useEffect(() => { const t = setInterval(() => setAgora(Date.now()), 30_000); return () => clearInterval(t) }, [])
   useEffect(() => { try { localStorage.setItem(CHAVE_MIN, minimizado ? '1' : '0') } catch { /* sem armazenamento */ } }, [minimizado])
@@ -41,9 +45,9 @@ export function FocoFlutuante() {
     }
   }
 
-  if (minimizado) {
+  if (minimizado || (naConversa && !abertoNaConversa)) {
     return (
-      <button type="button" className="foco foco--mini" onClick={() => setMinimizado(false)} aria-label="Mostrar o que estou fazendo agora">
+      <button type="button" className={`foco foco--mini${naConversa ? ' foco--no-alto' : ''}`} onClick={() => { setMinimizado(false); setAbertoNaConversa(true) }} aria-label="Mostrar o que estou fazendo agora">
         <span className={`foco__ponto${foco ? ' ativo' : ''}`} />
         {foco ? <span className="foco__mini-texto">{foco.titulo}</span> : <span>Fazendo agora</span>}
         <ChevronUp size={16} aria-hidden />
@@ -52,11 +56,11 @@ export function FocoFlutuante() {
   }
 
   return (
-    <aside className="foco" aria-label="Fazendo agora">
+    <aside className={`foco${naConversa ? ' foco--no-alto' : ''}`} aria-label="Fazendo agora">
       {parabens && <p className="foco__parabens" role="status"><PartyPopper size={16} aria-hidden /> {parabens}</p>}
       <header className="foco__topo">
         <span className="rotulo" style={{ color: 'var(--marca-clara)' }}>Fazendo agora</span>
-        <button type="button" className="foco__icone" aria-label="Minimizar" onClick={() => setMinimizado(true)}><ChevronDown size={16} /></button>
+        <button type="button" className="foco__icone" aria-label="Minimizar" onClick={() => { if (naConversa) setAbertoNaConversa(false); else setMinimizado(true) }}><ChevronDown size={16} /></button>
       </header>
 
       {foco && !editando ? (

@@ -39,6 +39,9 @@ import { PaginaPonto } from './pages/PaginaPonto'
 import { Reunioes } from './pages/Reunioes'
 import { Historico } from './pages/Historico'
 import { Relatorio } from './pages/Relatorio'
+import { Conversas as WhatsApp } from './pages/whatsapp/Conversas'
+import { Disparos as WhatsAppDisparos } from './pages/whatsapp/Disparos'
+import { Configurar as WhatsAppConfigurar } from './pages/whatsapp/Configurar'
 import { Comercial } from './pages/negocios/Comercial'
 import { Financeiro } from './pages/negocios/Financeiro'
 import { Contratos } from './pages/negocios/Contratos'
@@ -134,6 +137,9 @@ export default function App() {
             <Route path="reunioes" element={<Reunioes />} />
             <Route path="historico" element={<Historico />} />
             <Route path="relatorio" element={<SoAdmin><Relatorio /></SoAdmin>} />
+            <Route path="whatsapp" element={<SoComLeads><WhatsApp /></SoComLeads>} />
+            <Route path="whatsapp/disparos" element={<SoAdmin><WhatsAppDisparos /></SoAdmin>} />
+            <Route path="whatsapp/configurar" element={<SoAdmin><WhatsAppConfigurar /></SoAdmin>} />
             <Route path="aprovacoes" element={<Aprovacoes />} />
             <Route path="agendamento" element={<Agendamento />} />
             <Route path="pauta" element={<AcervoPauta />} />
