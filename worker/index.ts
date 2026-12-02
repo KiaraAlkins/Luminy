@@ -92,12 +92,12 @@ async function assinaturaValida(corpo: string, assinatura: string | null, segred
 }
 
 type MsgMeta = {
-  id: string; from: string; timestamp: string; type: string
+  id: string; from: string; to?: string; timestamp: string; type: string
   text?: { body: string }; image?: { id: string; caption?: string; mime_type?: string }; video?: { id: string; caption?: string; mime_type?: string }
   audio?: { id: string; mime_type?: string }; document?: { id: string; filename?: string; caption?: string; mime_type?: string }; sticker?: { id: string; mime_type?: string }
   button?: { text: string }; interactive?: { button_reply?: { title: string }; list_reply?: { title: string } }; location?: { latitude: number; longitude: number; name?: string }
 }
-type ValorMeta = { metadata?: { phone_number_id: string }; contacts?: { wa_id: string; profile?: { name?: string } }[]; messages?: MsgMeta[]; statuses?: { id: string; status: string; errors?: { title?: string }[] }[] }
+type ValorMeta = { metadata?: { phone_number_id: string }; contacts?: { wa_id: string; profile?: { name?: string } }[]; messages?: MsgMeta[]; message_echoes?: MsgMeta[]; statuses?: { id: string; status: string; errors?: { title?: string }[] }[] }
 
 /** Recebe mensagens e status. Sempre responde 200 rápido (senão a Meta reenvia). */
 async function receber(req: Request, env: Env) {
@@ -112,13 +112,15 @@ async function receber(req: Request, env: Env) {
       const status = s.status === 'failed' ? 'erro' : ['sent', 'delivered', 'read'].includes(s.status) ? ({ sent: 'enviada', delivered: 'entregue', read: 'lida' } as Record<string, string>)[s.status] : null
       if (status) await db.patch(`whatsapp_mensagens?wa_id=eq.${encodeURIComponent(s.id)}`, { status, ...(s.errors?.[0]?.title ? { erro: s.errors[0].title } : {}) })
     }
-    if (!v.messages?.length || !v.metadata) continue
+    // Coexistência: o que a equipe responde pelo app no celular chega como "eco" e entra na conversa como mensagem enviada
+    const recebidas = [...(v.messages ?? []).map((m) => ({ m, telefone: m.from, saida: false })), ...(v.message_echoes ?? []).filter((m) => m.to).map((m) => ({ m, telefone: m.to!, saida: true }))]
+    if (!recebidas.length || !v.metadata) continue
     const [numero] = await db.get(`whatsapp_numeros?phone_number_id=eq.${encodeURIComponent(v.metadata.phone_number_id)}&select=id,cliente_id`) as { id: string; cliente_id: string }[]
     if (!numero) continue
-    for (const m of v.messages) {
-      const nome = v.contacts?.find((c) => c.wa_id === m.from)?.profile?.name ?? null
-      await db.post('whatsapp_contatos?on_conflict=cliente_id,telefone', { cliente_id: numero.cliente_id, telefone: m.from, nome }, 'resolution=ignore-duplicates,return=minimal')
-      const [contato] = await db.get(`whatsapp_contatos?cliente_id=eq.${numero.cliente_id}&telefone=eq.${m.from}&select=id,nome`) as { id: string; nome: string | null }[]
+    for (const { m, telefone, saida } of recebidas) {
+      const nome = saida ? null : v.contacts?.find((c) => c.wa_id === telefone)?.profile?.name ?? null
+      await db.post('whatsapp_contatos?on_conflict=cliente_id,telefone', { cliente_id: numero.cliente_id, telefone, nome }, 'resolution=ignore-duplicates,return=minimal')
+      const [contato] = await db.get(`whatsapp_contatos?cliente_id=eq.${numero.cliente_id}&telefone=eq.${encodeURIComponent(telefone)}&select=id,nome`) as { id: string; nome: string | null }[]
       if (!contato.nome && nome) await db.patch(`whatsapp_contatos?id=eq.${contato.id}`, { nome })
       await db.post('whatsapp_conversas?on_conflict=numero_id,contato_id', { cliente_id: numero.cliente_id, numero_id: numero.id, contato_id: contato.id }, 'resolution=ignore-duplicates,return=minimal')
       const [conversa] = await db.get(`whatsapp_conversas?numero_id=eq.${numero.id}&contato_id=eq.${contato.id}&select=id`) as { id: string }[]
@@ -146,11 +148,11 @@ async function receber(req: Request, env: Env) {
         } catch { midiaPath = null }
       }
       await db.post('whatsapp_mensagens?on_conflict=wa_id', {
-        conversa_id: conversa.id, cliente_id: numero.cliente_id, direcao: 'entrada', tipo, texto, midia_path: midiaPath, midia_nome: midia?.filename ?? null,
-        status: 'recebida', autor_id: null, wa_id: m.id, em: new Date(Number(m.timestamp) * 1000).toISOString(),
+        conversa_id: conversa.id, cliente_id: numero.cliente_id, direcao: saida ? 'saida' : 'entrada', tipo, texto, midia_path: midiaPath, midia_nome: midia?.filename ?? null,
+        status: saida ? 'enviada' : 'recebida', autor_id: null, wa_id: m.id, em: new Date(Number(m.timestamp) * 1000).toISOString(),
       }, 'resolution=ignore-duplicates,return=minimal')
       // "SAIR" ou "PARAR": não recebe mais disparos (LGPD)
-      if (texto && /^\s*(sair|parar|pare|stop|descadastrar)\s*$/i.test(texto)) await db.patch(`whatsapp_contatos?id=eq.${contato.id}`, { descadastrado_em: new Date().toISOString(), aceita_disparos: false })
+      if (!saida && texto && /^\s*(sair|parar|pare|stop|descadastrar)\s*$/i.test(texto)) await db.patch(`whatsapp_contatos?id=eq.${contato.id}`, { descadastrado_em: new Date().toISOString(), aceita_disparos: false })
     }
   }
   return new Response('ok', { status: 200 })
